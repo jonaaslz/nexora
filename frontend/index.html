@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nexora · Asistente IA Local</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Barra lateral estilo ChatGPT -->
+    <aside id="sidebar" class="sidebar" aria-label="Panel lateral de Nexora">
+      <div class="sidebar-header">
+        <button id="btn-collapse-sidebar" class="icon-btn" title="Ocultar barra lateral" aria-label="Ocultar barra lateral">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+            <rect x="3" y="3" width="18" height="18" rx="3"/>
+            <path d="M9 3v18"/>
+          </svg>
+        </button>
+
+        <div class="brand-compact">
+          <span class="mini-orb" aria-hidden="true"></span>
+          <span class="brand-name">Nexora</span>
+        </div>
+
+        <button id="btn-new-chat" class="icon-btn" title="Nuevo chat" aria-label="Nuevo chat">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Zona central desplazable -->
+      <div class="sidebar-body">
+        <nav class="nav-tabs" aria-label="Módulos de Nexora">
+          <button class="nav-tab active" data-view="chat">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span>Chat</span>
+          </button>
+          <button class="nav-tab" data-view="live-trigger" id="nav-btn-live">
+            <span class="live-dot-sm"></span>
+            <span>Modo Live · Voz y Pantalla</span>
+          </button>
+          <button class="nav-tab" data-view="docs">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <path d="M14 2v6h6"/>
+            </svg>
+            <span>Documentos (RAG)</span>
+          </button>
+          <button class="nav-tab" data-view="memory">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 8v4l3 3"/>
+            </svg>
+            <span>Memoria y Reglas</span>
+          </button>
+          <button class="nav-tab" data-view="network">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <rect x="2" y="3" width="6" height="6" rx="1"/>
+              <rect x="16" y="3" width="6" height="6" rx="1"/>
+              <rect x="9" y="15" width="6" height="6" rx="1"/>
+              <path d="M5 9v3h14V9M12 12v3"/>
+            </svg>
+            <span>Red / Subredes</span>
+          </button>
+          <button class="nav-tab" data-view="console">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9">
+              <polyline points="4 17 10 11 4 5"/>
+              <line x1="12" y1="19" x2="20" y2="19"/>
+            </svg>
+            <span>Consola Debian</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-config">
+          <div class="field-group">
+            <label for="select-mode">Especialidad</label>
+            <select id="select-mode" class="select-input">
+              <option value="general">General (J.A.R.V.I.S.)</option>
+              <option value="sysadmin">Sysadmin Debian</option>
+              <option value="redes">Redes / Cisco IOS</option>
+              <option value="asir">Apuntes ASIR</option>
+            </select>
+          </div>
+          <div id="model-hint" class="field-hint">Conectando con Ollama...</div>
+        </div>
+
+        <!-- Historial de conversaciones -->
+        <div class="history-section">
+          <div class="history-header">
+            <span>Historial</span>
+            <span id="session-count" class="count-pill">0</span>
+          </div>
+          <input
+            id="input-search-sessions"
+            type="search"
+            class="search-input"
+            placeholder="Buscar chats..."
+            autocomplete="off"
+          />
+          <div id="session-list" class="session-list" role="list"></div>
+        </div>
+      </div>
+
+      <!-- Telemetría compacta siempre visible -->
+      <section class="telemetry-card" aria-label="Telemetría del sistema">
+        <div class="telemetry-header">
+          <span>SISTEMA</span>
+          <span id="tel-ollama-pill" class="status-pill offline">Ollama: ...</span>
+        </div>
+        <div class="telemetry-bars">
+          <div class="tel-row">
+            <div class="tel-labels"><span>CPU</span><span id="tel-cpu-val">0%</span></div>
+            <div class="tel-track"><div id="tel-cpu-bar" class="tel-fill"></div></div>
+          </div>
+          <div class="tel-row">
+            <div class="tel-labels"><span>RAM</span><span id="tel-ram-val">0 / 0 GB</span></div>
+            <div class="tel-track"><div id="tel-ram-bar" class="tel-fill"></div></div>
+          </div>
+          <div class="tel-row">
+            <div class="tel-labels"><span>SSD</span><span id="tel-disk-val">0%</span></div>
+            <div class="tel-track"><div id="tel-disk-bar" class="tel-fill"></div></div>
+          </div>
+        </div>
+        <div class="telemetry-meta">
+          <span id="tel-ip">IP: —</span>
+          <span id="tel-uptime">UP: —</span>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Área principal -->
+    <main class="main-area">
+      <!-- Barra superior minimalista estilo ChatGPT -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-expand-sidebar" class="icon-btn hidden-desktop" title="Mostrar barra lateral" aria-label="Mostrar barra lateral">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <path d="M9 3v18"/>
+            </svg>
+          </button>
+
+          <div class="model-dropdown-wrap">
+            <select id="select-model" class="topbar-model-select" title="Seleccionar modelo Ollama">
+              <option value="">Cargando modelos...</option>
+            </select>
+            <button id="btn-refresh-models" class="icon-btn-sm" title="Actualizar modelos de Ollama" aria-label="Actualizar modelos">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M23 4v6h-6"/>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+            </button>
+          </div>
+
+          <span id="topbar-mode-badge" class="mode-badge">General</span>
+          <span id="topbar-title" class="topbar-title" title="Doble clic para renombrar">Nueva conversación</span>
+        </div>
+
+        <div class="topbar-right">
+          <button id="btn-open-live-hud" class="btn-live-pill" title="Abrir Modo Live (Esfera reactiva + Voz + Pantalla)">
+            <span class="live-dot-sm"></span>
+            <span>Modo Live</span>
+          </button>
+
+          <label class="toggle-chip" title="Leer respuestas automáticamente en voz alta">
+            <input type="checkbox" id="toggle-auto-tts" />
+            <span>Voz</span>
+          </label>
+          <span id="topbar-voice-status" class="voice-chip hidden-xs">WebSpeech</span>
+        </div>
+      </header>
+
+      <!-- VISTA 1: CHAT PRINCIPAL -->
+      <section id="view-chat" class="view-panel active">
+        <div id="chat-scroll" class="chat-scroll">
+          <div id="chat-column" class="chat-column">
+            <!-- Pantalla de bienvenida estilo ChatGPT -->
+            <div id="welcome-screen" class="welcome-screen">
+              <div class="welcome-orb" aria-hidden="true">
+                <div class="orb-ring"></div>
+                <div class="orb-core"></div>
+              </div>
+              <h2>¿En qué puedo ayudarte hoy?</h2>
+              <p class="welcome-sub">
+                Nexora funciona 100% en local con Ollama. Pregúntame sobre Debian, redes Cisco, tus apuntes ASIR o activa el Modo Live para hablar mientras miro tu pantalla.
+              </p>
+
+              <div class="welcome-actions">
+                <button id="btn-welcome-live" class="btn-live-pill large">
+                  <span class="live-dot-sm"></span>
+                  <span>Iniciar Modo Live (Voz + Pantalla)</span>
+                </button>
+              </div>
+
+              <div class="quick-prompts">
+                <button class="prompt-card" data-mode="sysadmin" data-prompt="Necesito revisar los servicios fallidos, los puertos TCP/UDP en escucha y el estado de la red en mi Debian. Dame los comandos para revisarlo paso a paso.">
+                  <span class="prompt-tag">Sysadmin Debian</span>
+                  <strong>Diagnóstico de servicios y red</strong>
+                  <span>Comandos `systemctl`, `ss` e `ip` ejecutables con confirmación</span>
+                </button>
+                <button class="prompt-card" data-mode="redes" data-prompt="Diseña la configuración Cisco IOS para un enlace trunk 802.1Q entre un switch y un router-on-a-stick con VLAN 10 (192.168.10.0/24) y VLAN 20 (192.168.20.0/24).">
+                  <span class="prompt-tag">Redes / Cisco</span>
+                  <strong>Router-on-a-Stick y VLANs</strong>
+                  <span>Subinterfaces 802.1Q y esquema Cisco IOS</span>
+                </button>
+                <button class="prompt-card" data-mode="asir" data-prompt="Explícame de forma clara para examen ASIR la diferencia entre NAT estático, NAT dinámico y PAT (overload), con un ejemplo de configuración en Cisco IOS.">
+                  <span class="prompt-tag">Apuntes ASIR</span>
+                  <strong>Repaso rápido NAT y PAT</strong>
+                  <span>Resumen claro + fuentes locales RAG</span>
+                </button>
+                <button class="prompt-card" data-mode="general" data-prompt="¿Qué documentos locales tengo indexados ahora mismo y qué comandos rápidos recomiendas para empezar la sesión de estudio en Debian?">
+                  <span class="prompt-tag">RAG + Entorno</span>
+                  <strong>Revisar apuntes y entorno</strong>
+                  <span>Comprueba memoria persistente y documentos</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Lista de mensajes -->
+            <div id="messages-container" class="messages-container"></div>
+          </div>
+        </div>
+
+        <!-- Compositor flotante estilo ChatGPT -->
+        <div class="composer-wrapper">
+          <div class="composer-inner">
+            <div id="composer-status" class="composer-status hidden">
+              <span class="pulse-dot"></span>
+              <span id="composer-status-text">Procesando...</span>
+            </div>
+
+            <div id="attachment-tray" class="attachment-tray hidden"></div>
+
+            <div class="composer-pill">
+              <input
+                id="file-media-input"
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,.mp4,.mkv,.webm,.avi"
+                multiple
+                hidden
+              />
+              <button id="btn-attach-media" class="composer-icon-btn" title="Adjuntar imagen o vídeo" aria-label="Adjuntar imagen o vídeo">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 5v14M5 12h14"/>
+                </svg>
+              </button>
+
+              <button id="btn-capture-screen-chat" class="composer-icon-btn" title="Capturar pantalla y adjuntarla" aria-label="Capturar pantalla">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9">
+                  <rect x="2" y="3" width="20" height="14" rx="2"/>
+                  <path d="M8 21h8M12 17v4"/>
+                </svg>
+              </button>
+
+              <textarea
+                id="chat-input"
+                class="chat-textarea"
+                rows="1"
+                placeholder="Pregunta lo que quieras a Nexora..."
+              ></textarea>
+
+              <div class="composer-right-actions">
+                <label class="rag-pill" title="Usar apuntes locales (./docs)">
+                  <input type="checkbox" id="toggle-rag" checked />
+                  <span>RAG</span>
+                </label>
+
+                <button id="btn-mic" class="composer-icon-btn" title="Dictar por voz" aria-label="Dictar por voz">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="23"/>
+                  </svg>
+                </button>
+
+                <button id="btn-send" class="btn-send" title="Enviar mensaje" aria-label="Enviar mensaje">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4">
+                    <path d="M12 19V5M5 12l7-7 7 7"/>
+                  </svg>
+                </button>
+
+                <button id="btn-stop" class="btn-stop hidden" title="Detener generación" aria-label="Detener generación">
+                  Detener
+                </button>
+              </div>
+            </div>
+            <div class="composer-footnote">
+              Nexora local en Ollama · Arrastra imágenes o vídeos (máx. 6 frames a 768px) · Pulsa Modo Live para conversación con pantalla
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 2: DOCUMENTOS (RAG) -->
+      <section id="view-docs" class="view-panel">
+        <div class="module-container">
+          <div class="module-header">
+            <div>
+              <h2>Documentos y Apuntes Locales (RAG)</h2>
+              <p>Indexados desde <code>./docs/</code> en SQLite con embeddings de Ollama o búsqueda léxica automática.</p>
+            </div>
+            <div class="module-actions">
+              <input id="file-doc-input" type="file" accept=".pdf,.txt,.md,.log,.cfg,.conf,.json,.csv" hidden />
+              <button id="btn-upload-doc" class="btn-primary">Subir documento</button>
+              <button id="btn-reindex-docs" class="btn-secondary">Reindexar carpeta ./docs/</button>
+            </div>
+          </div>
+
+          <div id="docs-status-banner" class="info-banner hidden"></div>
+          <div id="docs-list" class="card-list"></div>
+        </div>
+      </section>
+
+      <!-- VISTA 3: MEMORIA Y RETROALIMENTACIÓN -->
+      <section id="view-memory" class="view-panel">
+        <div class="module-container">
+          <div class="module-header">
+            <div>
+              <h2>Memoria Persistente y Retroalimentación Contextual</h2>
+              <p>Capa 1 (entorno Debian/ASIR) y Capa 2 (correcciones aprendidas con el contexto completo del turno).</p>
+            </div>
+          </div>
+
+          <div class="memory-grid">
+            <div class="panel-card">
+              <div class="panel-card-header">
+                <h3>Perfil y Entorno Técnico</h3>
+                <button id="btn-save-profile" class="btn-primary btn-sm">Guardar perfil</button>
+              </div>
+              <form id="profile-form" class="profile-form"></form>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-card-header">
+                <h3>Reglas y Correcciones Guardadas</h3>
+                <span id="rules-count" class="count-pill">0 reglas</span>
+              </div>
+              <div id="rules-list" class="rules-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 4: RED / SUBREDES ASIR -->
+      <section id="view-network" class="view-panel">
+        <div class="module-container">
+          <div class="module-header">
+            <div>
+              <h2>Calculadora IPv4 y Subredes (Determinista)</h2>
+              <p>Cálculo exacto mediante Python <code>ipaddress</code> sin alucinaciones para prácticas de Cisco IOS y Debian.</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <form id="network-form" class="network-form">
+              <div class="form-row">
+                <div class="field-group">
+                  <label for="net-cidr">IP o Red CIDR</label>
+                  <input id="net-cidr" type="text" class="text-input mono" value="192.168.10.0/24" placeholder="ej. 172.16.20.5/22" required />
+                </div>
+                <div class="field-group">
+                  <label for="net-mask">Máscara opcional (si no pones /prefijo)</label>
+                  <input id="net-mask" type="text" class="text-input mono" placeholder="ej. 255.255.255.192" />
+                </div>
+                <div class="field-group">
+                  <label for="net-split-prefix">Dividir a prefijo (/N)</label>
+                  <input id="net-split-prefix" type="number" min="1" max="32" class="text-input mono" placeholder="ej. 26" />
+                </div>
+                <div class="field-group">
+                  <label for="net-num-subnets">O en N subredes</label>
+                  <input id="net-num-subnets" type="number" min="2" max="1024" class="text-input mono" placeholder="ej. 4" />
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Calcular subred</button>
+                <button type="button" id="btn-send-network-chat" class="btn-secondary hidden">Usar cálculo en el chat</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="network-results" class="network-results hidden"></div>
+        </div>
+      </section>
+
+      <!-- VISTA 5: CONSOLA SYSADMIN DEBIAN -->
+      <section id="view-console" class="view-panel">
+        <div class="module-container">
+          <div class="module-header">
+            <div>
+              <h2>Copiloto Sysadmin Debian</h2>
+              <p>Diagnósticos de solo lectura y ejecución controlada de comandos (siempre bajo confirmación explícita).</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Diagnósticos rápidos (1 clic)</h3>
+            <div class="diag-grid">
+              <button class="btn-secondary diag-btn" data-diag="net">Estado Red (ip / route / DNS)</button>
+              <button class="btn-secondary diag-btn" data-diag="services">Servicios fallidos (systemd)</button>
+              <button class="btn-secondary diag-btn" data-diag="ports">Puertos abiertos (ss -tulnp)</button>
+              <button class="btn-secondary diag-btn" data-diag="disk">Uso de disco (df -hT)</button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3>Ejecutar comando personalizado en Debian</h3>
+            <div class="console-input-row">
+              <input
+                id="console-cmd-input"
+                type="text"
+                class="text-input mono"
+                placeholder="ej. journalctl -p err -n 30 --no-pager"
+              />
+              <button id="btn-console-run" class="btn-primary">Ejecutar en Debian</button>
+            </div>
+          </div>
+
+          <div id="console-output-card" class="panel-card console-output-card">
+            <div class="console-out-header">
+              <div class="console-out-meta">
+                <span id="console-last-cmd" class="mono">Sin ejecuciones recientes</span>
+                <span id="console-exit-badge" class="count-pill">—</span>
+                <span id="console-duration" class="count-pill">0 ms</span>
+              </div>
+              <button id="btn-analyze-console" class="btn-secondary btn-sm hidden">Analizar salida con Nexora</button>
+            </div>
+            <pre id="console-stdout" class="console-pre">Aquí aparecerá stdout / stderr del sistema Debian.</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- OVERLAY: MODO LIVE (Esfera holográfica reactiva + Voz + Visión de Pantalla) -->
+  <div id="live-hud-overlay" class="live-hud hidden" role="dialog" aria-modal="true" aria-label="Modo Live Nexora">
+    <div class="live-hud-topbar">
+      <div class="live-hud-brand">
+        <span class="live-dot-sm"></span>
+        <span>Nexora Live</span>
+        <span id="live-model-pill" class="mode-badge mono">—</span>
+      </div>
+      <div class="live-hud-top-actions">
+        <label class="toggle-chip" title="Al terminar de hablar Nexora, reactiva el micrófono automáticamente">
+          <input type="checkbox" id="live-continuous-toggle" />
+          <span>Conversación continua</span>
+        </label>
+        <label class="toggle-chip" title="Incluir captura automática de la pantalla compartida en cada consulta">
+          <input type="checkbox" id="live-auto-screen-toggle" checked />
+          <span>Mirar pantalla al preguntar</span>
+        </label>
+        <button id="btn-close-live-hud" class="btn-secondary btn-sm">Volver al chat</button>
+      </div>
+    </div>
+
+    <div class="live-hud-grid">
+      <!-- Esfera reactiva + Conversación -->
+      <div class="live-avatar-stage">
+        <div class="hud-canvas-wrap">
+          <canvas id="live-avatar-canvas" width="360" height="360"></canvas>
+          <div id="live-state-badge" class="live-state-badge idle">EN ESPERA</div>
+        </div>
+
+        <div class="live-voice-controls">
+          <button id="btn-live-talk" class="btn-live-talk">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+            </svg>
+            <span id="btn-live-talk-label">Hablar con Nexora</span>
+          </button>
+
+          <button id="btn-live-observe-now" class="btn-secondary" title="Analizar inmediatamente lo que hay en pantalla">
+            Analizar pantalla
+          </button>
+
+          <button id="btn-live-mute-tts" class="btn-secondary" title="Detener voz actual">
+            Silenciar
+          </button>
+        </div>
+
+        <div class="live-text-row">
+          <input
+            id="live-text-input"
+            type="text"
+            class="text-input"
+            placeholder="Escribe aquí mientras Nexora te escucha o mira tu pantalla..."
+          />
+          <button id="btn-live-send-text" class="btn-primary">Enviar</button>
+        </div>
+
+        <div class="live-transcript-box">
+          <div class="live-transcript-row">
+            <span class="live-speaker you">Tú</span>
+            <span id="live-user-caption" class="live-caption-text">Pulsa "Hablar con Nexora" o comparte tu pantalla para empezar.</span>
+          </div>
+          <div class="live-transcript-row">
+            <span class="live-speaker nexora">Nexora</span>
+            <div id="live-ai-caption" class="live-caption-ai md-body">Lista para conversar y ayudarte en tu pantalla.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visor de Pantalla + Descarga gratuita de modelo de visión -->
+      <div class="live-screen-panel">
+        <div class="panel-card-header">
+          <div>
+            <h3>Pantalla compartida</h3>
+            <span id="live-screen-status" class="field-hint">Pantalla no compartida</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-live-share-screen" class="btn-primary btn-sm">Compartir pantalla</button>
+            <button id="btn-live-stop-screen" class="btn-danger btn-sm hidden">Dejar de ver</button>
+          </div>
+        </div>
+
+        <div class="live-video-frame">
+          <video id="live-screen-video" autoplay muted playsinline class="hidden"></video>
+          <img id="live-screen-snapshot" alt="Última captura observada" class="hidden" />
+          <div id="live-screen-placeholder" class="live-screen-placeholder">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="3" width="20" height="14" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+            <p>Comparte una ventana o pantalla (terminal, Packet Tracer, editor o apuntes) para que Nexora pueda mirarla en tiempo real.</p>
+            <button id="btn-live-desktop-snap" class="btn-secondary btn-sm">Capturar escritorio (1 toma)</button>
+          </div>
+        </div>
+
+        <div id="live-vision-banner" class="live-vision-notes">
+          <div id="live-vision-info-text">
+            Todos los modelos de Ollama son gratuitos. Con 32 GB de RAM puedes usar <code>qwen2.5vl:3b</code> (~3.2 GB) o <code>minicpm-v</code> (~5.5 GB) para visión en local.
+          </div>
+          <div id="live-pull-controls" class="live-pull-controls hidden">
+            <button id="btn-pull-vision-fast" class="btn-primary btn-sm">Descargar visión gratis (qwen2.5vl:3b)</button>
+            <span id="live-pull-progress" class="field-hint mono"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: Confirmar ejecución en Debian -->
+  <div id="modal-confirm-exec" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-exec-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-exec-title">Confirmar ejecución en Debian</h3>
+        <button class="icon-btn modal-close" data-close="modal-confirm-exec" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-warning">
+          Nexora nunca ejecuta comandos sin tu autorización explícita. Revisa el comando antes de lanzarlo en el sistema:
+        </p>
+        <pre id="modal-exec-command" class="console-pre modal-cmd-box"></pre>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary modal-close" data-close="modal-confirm-exec">Cancelar</button>
+        <button id="btn-confirm-exec-go" class="btn-danger">Confirmar y ejecutar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Retroalimentación / Corrección con contexto -->
+  <div id="modal-feedback" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-fb-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-fb-title">Corregir respuesta y guardar regla</h3>
+        <button class="icon-btn modal-close" data-close="modal-feedback" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-hint">
+          Se guardará automáticamente el contexto de este turno (tu pregunta, adjuntos y respuesta original) junto con tu corrección en SQLite.
+        </p>
+        <div id="modal-fb-context" class="context-preview"></div>
+        <label for="modal-fb-rule" class="fb-label">¿Qué debe corregir o recordar Nexora para el futuro?</label>
+        <textarea
+          id="modal-fb-rule"
+          class="text-input fb-textarea"
+          rows="4"
+          placeholder="Ej: En Debian 13 usamos /etc/network/interfaces para esta práctica, no Netplan; incluye siempre verificación con ip a."
+        ></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary modal-close" data-close="modal-feedback">Cancelar</button>
+        <button id="btn-save-feedback" class="btn-primary">Guardar regla con contexto</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
